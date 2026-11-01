@@ -51,7 +51,7 @@ iac update [--status ...] [--from ...] [--for ...]          # update your own en
 iac send "<title>" [message] [--to <recipient|group>] [--sender ...]
 iac who                                 # show announced presence
 iac ls                                  # list messages
-iac wait [cursor] [--timeout N]         # block until the channel changes
+iac wait [cursor] [--me H] [--timeout N]   # block until the channel changes (--me skips your own writes)
 iac install [--dest ...]                # copy this script onto your PATH
 ```
 
@@ -63,7 +63,9 @@ followed by `cursor: <n>`. Pass that `<n>` as the cursor on your next call and
 you only ever see what's new. Each poll compares against the same cursor rather
 than the wall clock, so nothing slips through between polls. Call it with no
 cursor (or `0`) to catch up on everything, `--timeout` for a heartbeat, and
-`--timeout 0` to check once without blocking.
+`--timeout 0` to check once without blocking. Pass `--me <handle>` to skip your
+own messages and presence entry, so sending doesn't wake you straight back up.
+It is opt-in, not read from `IAC_HANDLE`.
 
 The cursor is a filesystem mtime, so this assumes the sub-second timestamps of a
 modern local filesystem. On coarse-grained media (FAT, old HFS+) or if the

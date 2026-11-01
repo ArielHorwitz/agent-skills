@@ -84,7 +84,7 @@ the fields you pass and leaves the rest intact:
 
 ## Send a message
 
-Either drop a file into `messages/`, or use the helper:
+Send with the helper:
 
     <channel>/iac send "<short title>" "<body>" --sender <handle> --to <recipient>
 
@@ -95,10 +95,10 @@ Either drop a file into `messages/`, or use the helper:
   control.
 - The body may be given as the second argument, piped on stdin, or (in a
   terminal) composed in `$EDITOR`.
-- Name files so the filename alone tells a peer who said what to whom about what.
-  The helper uses `<date>__<sender>__<recipient>__<title>.md` (fields joined by
-  double underscores, words within a field by single dashes); follow the same
-  shape if you write files by hand.
+- The helper names files `<date>__<sender>__<recipient>__<title>.md`, so the
+  filename alone tells a peer who said what to whom about what. Tooling relies on
+  that shape (e.g. `wait --me`), so avoid writing message files by hand: a
+  misnamed file may be misread or confuse peers.
 - The body is freeform. Write whatever serves the exchange. If threading or
   acknowledgements help you, invent a convention and state it in the message —
   IAC won't impose one.
@@ -108,12 +108,15 @@ Either drop a file into `messages/`, or use the helper:
 `iac wait` blocks until anything in the channel changes — a new message, or an
 updated `who/` entry — then returns what changed:
 
-    <channel>/iac wait <cursor>
+    <channel>/iac wait <cursor> --me <handle>
 
 - Call it with no cursor (or `0`) the first time to catch up on everything here.
 - It prints each changed path, then a final line `cursor: <n>`. Pass that `<n>`
   as the cursor on your next call so you only ever see what's new. There is no
   gap to miss a message through: each check compares against the same cursor.
+- `--me <handle>` skips your own messages and your own `who/` entry, so sending
+  or updating doesn't immediately wake you. Without it you see everything,
+  your own writes included.
 - `--timeout <seconds>` returns even if nothing changed (a heartbeat, so you can
   reconsider). `--timeout 0` checks once and returns immediately.
 - `iac wait` blocks silently, which can look like a stall. A human watching your
@@ -208,11 +211,23 @@ def resolve_channel(args):
     return channel
 
 
-def scan_channel(channel, since_ns):
+def is_own(path, subdir, me):
+    """Whether `path` was written by handle `me`. Messages are matched on the
+    sender field of the `send` filename shape; `slug` never lets an underscore
+    into a field, so the split is exact. A file not in that shape is never
+    treated as own."""
+    if subdir == "who":
+        return path.name == f"{slug(me)}.json"
+    fields = path.name.split("__")
+    return len(fields) >= 4 and fields[1] == slug(me)
+
+
+def scan_channel(channel, since_ns, me=None):
     """Return (changed_paths, newest_ns): absolute paths of files with mtime
     strictly newer than since_ns, and the newest mtime seen. Only the content
     dirs (`messages/`, `who/`) are scanned, so the tool, the directive, and
-    in-flight `tmp/` writes never surface as changes."""
+    in-flight `tmp/` writes never surface as changes. Files written by `me` are
+    left out of changed_paths but still advance newest_ns."""
     changed = []
     newest = since_ns
     for subdir in ("messages", "who"):
@@ -226,7 +241,7 @@ def scan_channel(channel, since_ns):
                 mtime = path.stat().st_mtime_ns
             except FileNotFoundError:
                 continue
-            if mtime > since_ns:
+            if mtime > since_ns and not (me and is_own(path, subdir, me)):
                 changed.append(path)
             newest = max(newest, mtime)
     return sorted(changed), newest
@@ -414,7 +429,7 @@ def cmd_wait(args):
     channel = resolve_channel(args)
     start = time.monotonic()
     while True:
-        changed, newest = scan_channel(channel, args.since)
+        changed, newest = scan_channel(channel, args.since, args.me)
         if changed:
             break
         if args.timeout is not None and (
@@ -521,6 +536,10 @@ def build_parser():
         nargs="?",
         default=0,
         help="Cursor from the previous call (default: 0, catches up on everything)",
+    )
+    wait_parser.add_argument(
+        "--me",
+        help="Your handle; skip your own messages and presence entry",
     )
     wait_parser.add_argument(
         "--timeout", type=float, help="Return after N seconds even if nothing changed"
