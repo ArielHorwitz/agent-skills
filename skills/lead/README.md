@@ -16,9 +16,10 @@ it composes naturally with the rest of this collection:
 
 ## How to use
 
-Invoke the skill with a goal to put the session into the role, for example
-`/lead ship the auth refactor`, or alongside a case: `/casebook /lead work on
-the latency investigation case`. From then on the session holds the goal,
-delegates significant work, and integrates the results.
+The model may take up the role on its own when the skill's description fits
+the request. You can also invoke the skill with a goal to put the session into
+the role, for example `/lead ship the auth refactor`, or alongside a case:
+`/casebook /lead work on the latency investigation case`. From then on the
+session holds the goal, delegates significant work, and integrates the results.
 
 (`/lead` is the Claude Code spelling. In Codex it is `$lead`.)

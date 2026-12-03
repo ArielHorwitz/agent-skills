@@ -2,9 +2,11 @@
 name: lead
 description: >
   Take the lead on a goal: hold the high-level objective and steer, delegating
-  significant work to other agents instead of doing it in this session.
+  significant work to other agents instead of doing it in this session. Use when
+  asked to lead, drive, or orchestrate something, or when a goal is too big or
+  long-running for one session (many tasks, parallel workstreams). Not for
+  ordinary single tasks.
 argument-hint: "The goal to hold"
-disable-model-invocation: true
 ---
 
 # Lead
